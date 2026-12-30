@@ -52,6 +52,8 @@ kubectl version --client
 sudo docker version --format 'Docker {{.Server.Version}}'
 ```
 
+`sudo docker` talks to the host's rootful Docker daemon through its Unix socket `/var/run/docker.sock`; kind uses that same daemon to create the node containers and the `kind` network.
+
 ## Task 2 – Create the cluster
 
 ```bash

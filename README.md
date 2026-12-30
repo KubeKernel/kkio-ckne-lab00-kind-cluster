@@ -28,6 +28,10 @@ tmux (for deploy-with-logs.sh)
 Docker must be running. The scripts use the real Docker Engine with `sudo`, not
 a Podman wrapper.
 
+`kubectx` and `kubens` are optional helpers. The CKNE exam does not install them,
+so know the `kubectl` equivalents: `kubectl config use-context` and
+`kubectl config set-context --current --namespace`.
+
 ## Run
 
 From this directory:

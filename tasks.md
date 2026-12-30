@@ -29,7 +29,7 @@ Run from this directory:
 bash setup.sh
 ```
 
-The script creates cluster `lab-ckne-kindnet` and context `kind-lab-ckne-kindnet`, then merges it into your kubeconfig. kind names its context `kind-<cluster>`. A kubeconfig is a file containing clusters, users, and contexts; a context selects one cluster, one user, and a default namespace, and `current-context` is the entry `kubectl` uses by default. `kubectx` and `kubens` are optional but very useful command-line tools to move easily between contexts and namespaces; they edit the active kubeconfig. You can use a private `KUBECONFIG` copy holding only this context to keep your normal kubeconfig untouched, or use your normal kubeconfig with `--context kind-lab-ckne-kindnet` as shown below.
+The script creates cluster `lab-ckne-kindnet` and context `kind-lab-ckne-kindnet`, then merges it into your kubeconfig. kind names its context `kind-<cluster>`. A kubeconfig is a file containing clusters, users, and contexts; a context selects one cluster, one user, and a default namespace, and `current-context` is the entry `kubectl` uses by default. `kubectx` and `kubens` are optional but very useful command-line tools to move easily between contexts and namespaces; they edit the active kubeconfig. The exam does not install them, so know the `kubectl` equivalents (`kubectl config use-context`, `kubectl config set-context --current --namespace`). You can use a private `KUBECONFIG` copy holding only this context to keep your normal kubeconfig untouched, or use your normal kubeconfig with `--context kind-lab-ckne-kindnet` as shown below.
 
 It installs no external CNI. kind uses its default `kindnet` networking. `kind.yaml` sets the cluster Pod CIDR `10.244.0.0/16` and Service CIDR `10.96.0.0/16`. Because `disableDefaultCNI` is absent, kind installs kindnet; adding `disableDefaultCNI: true` would leave the nodes with no CNI until you install one.
 
@@ -74,6 +74,13 @@ kubectx
 kubectx kind-lab-ckne-kindnet
 kubectx -c
 kubens default
+```
+
+The exam environment does not include `kubectx` or `kubens`; make sure you can change context and namespace with `kubectl` alone:
+
+```bash
+kubectl config use-context kind-lab-ckne-kindnet
+kubectl config set-context --current --namespace=default
 ```
 
 Or use `--context` with your normal kubeconfig:
@@ -172,6 +179,11 @@ The node Pod CIDR is not the same thing as the Docker bridge subnet. The Docker
 network, node interfaces, and node routes show the underlay that carries traffic
 between the kind containers.
 
+These CIDRs are configurable, not magical: they must not overlap each other, the
+node/underlay subnet, VPNs, or other clusters, and private RFC1918 ranges are typical.
+`10.244.0.0/16`, `10.96.0.0/16`, and the Docker bridge subnet are just this lab's
+chosen values.
+
 ## Task 5 – Inspect namespaces and system networking
 
 ```bash
@@ -195,7 +207,7 @@ Pods and show PodCIDR addresses.
 
 ## Task 6 – Deploy a temporary workload
 
-Create a small heartbeat workload and inspect its placement and address:
+Create the small demo heartbeat workload `netcheck` and inspect its placement and address:
 
 ```bash
 kubectl --context kind-lab-ckne-kindnet create deployment netcheck \

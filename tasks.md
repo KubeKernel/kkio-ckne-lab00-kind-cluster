@@ -15,7 +15,7 @@ networking labs.
 ```text
 kind v0.20+
 kubectl v1.28+
-kubectx + kubens (optional, very useful tools to switch contexts and namespaces easily)
+kubectx + kubens (optional helpers; NOT installed in the CKNE exam — know the kubectl equivalents)
 Docker Engine 24+
 ```
 

@@ -65,7 +65,7 @@ If the cluster already exists, the script reuses it and refreshes kubeconfig.
 
 ## Task 3 – Verify nodes and kubeconfig
 
-Optionally use `kubectx`/`kubens` with a private `KUBECONFIG` copy:
+Optionally use `kubectx`/`kubens` with a private `KUBECONFIG` copy (introduced on the earlier kubeconfig slide in the video; the script uses a temporary copy for you):
 
 ```bash
 kubectx
@@ -108,8 +108,10 @@ A kind node is a container running a Kubernetes node. Each container has its own
 network namespace: an isolated network stack with interfaces and routes. The Docker
 underlay is the host-side Docker bridge network that connects the node containers. Its
 default name is `kind` — the same word as the cluster tool — but it is just a Docker
-network name and can be anything else. `IPAM` means IP Address Management: Docker's
-assignment of that network's subnet and container addresses. Kubernetes namespaces
+network name and can be anything else. Docker's own `IPAM` (IP Address Management)
+assigns that bridge subnet and the node containers' addresses, not Pod or Service IPs.
+Kubernetes networking uses three address ranges: the node/underlay range (here the
+Docker bridge subnet), the Pod CIDR, and the Service CIDR. Kubernetes namespaces
 (`default`, `kube-system`) are different: they partition API objects inside one cluster.
 A veth is a virtual cable pair connecting a Pod network namespace to the node's.
 
@@ -159,10 +161,10 @@ Expected model:
 
 - `kubeadm` is the bootstrap tool that turned each node image into a Kubernetes node and stored `podSubnet`/`serviceSubnet` in the `kubeadm-config` ConfigMap;
 - the cluster Pod CIDR is `10.244.0.0/16`;
-- control-plane node IPAM slices that range into one `/24` per node and records it in the Node object's `.spec.podCIDR`;
+- the Kubernetes node IPAM controller in `kube-controller-manager` slices that range into one `/24` per node and records it in the Node object's `.spec.podCIDR`;
 - `kindnet` on each node reads that `.spec.podCIDR` range and assigns local Pod IPs; it does not choose the per-node range itself;
 - the cluster Service CIDR is `10.96.0.0/16`;
-- the `kubernetes` Service receives the virtual ClusterIP `10.96.0.1`; a ClusterIP is owned by no interface, and kube-proxy per-node DNAT rules rewrite it to a backend Pod IP.
+- the `kubernetes` Service receives the virtual ClusterIP `10.96.0.1`; it is the API server's in-cluster Service address, not the API server Pod's own IP. A ClusterIP is owned by no interface, and kube-proxy per-node DNAT rules rewrite it to a backend Pod IP.
 
 The node Pod CIDR is not the same thing as the Docker bridge subnet. The Docker
 network, node interfaces, and node routes show the underlay that carries traffic
@@ -184,9 +186,10 @@ Find the pods that provide:
 - service routing: kube-proxy, a DaemonSet on every node that programs per-node Service DNAT rules;
 - control-plane components: API server (only client of etcd), scheduler (assigns Pods), controller manager (reconciles objects and node IPAM), and etcd (cluster state).
 
-`kindnet` and `kube-proxy` are hostNetwork Pods: they configure the node's own network
-stack, so `kubectl get pods -o wide` shows the node's Docker-underlay IP (`172.18.x.x`),
-not an address from the Pod CIDR. CoreDNS Pods show PodCIDR addresses.
+`kindnet` and `kube-proxy` are hostNetwork Pods: `hostNetwork: true` makes them share
+the node container's network namespace and Docker-underlay IP (`172.18.x.x`), not a
+PodCIDR IP, so they can program node routes and firewall rules. CoreDNS Pods are ordinary
+Pods and show PodCIDR addresses.
 
 ## Task 6 – Deploy a temporary workload
 
@@ -214,10 +217,11 @@ kubectl --context kind-lab-ckne-kindnet run dns-test \
 ```
 
 Kubernetes needs an internal DNS service for Pod and Service name resolution.
-`kubernetes.default.svc.cluster.local` means Service `kubernetes` in namespace `default`
-under the cluster suffix `.svc.cluster.local`. Every Pod's `/etc/resolv.conf` points at
-CoreDNS Service `kube-dns` at `10.96.0.10`; CoreDNS answers the `kubernetes` Service
-ClusterIP `10.96.0.1`. In `nslookup`, `Server: 10.96.0.10` is the DNS server, while
+`kubernetes.default.svc.cluster.local` means the API server's Service `kubernetes` in
+namespace `default` under the cluster suffix `.svc.cluster.local`. Every Pod's
+`/etc/resolv.conf` points at CoreDNS Service `kube-dns` at `10.96.0.10`; CoreDNS answers
+the `kubernetes` Service ClusterIP `10.96.0.1`, the API server's in-cluster address, not
+the API server Pod's own IP. In `nslookup`, `Server: 10.96.0.10` is the DNS server, while
 `Address: 10.96.0.1` is the Service answer.
 
 Questions:
